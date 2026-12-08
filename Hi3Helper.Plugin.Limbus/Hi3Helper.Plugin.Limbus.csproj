@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Platforms>x64</Platforms>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>embedded</DebugType>
+    <Deterministic>true</Deterministic>
+    <LangVersion>preview</LangVersion>
+    <AssemblyName>LimbusCompany</AssemblyName>
+    <ProductName>Limbus Company Plugin</ProductName>
+    <Product>Collapse</Product>
+    <Description>A plugin for Limbus Company in Collapse Launcher</Description>
+    <AssemblyTitle>Limbus Company Plugin</AssemblyTitle>
+    <Company>Vermilion-Sinsha</Company>
+    <Authors>Vermilion-Sinsha</Authors>
+    <Copyright>Copyright 2026 Vermilion-Sinsha</Copyright>
+    <Version>1.2.0.0</Version>
+    <!-- This plugin is Windows-only by design (Steam registry / process APIs).
+         CA1416 platform warnings are expected and intentionally suppressed. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <Configurations>Debug;Release;DebugNoReflection;ReleaseNoReflection</Configurations>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Hi3Helper.Plugin.Core\Hi3Helper.Plugin.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='DebugNoReflection'">
+    <DefineConstants>$(DefineConstants);DEBUG;USELIGHTWEIGHTJSONPARSER</DefineConstants>
+    <Optimize>false</Optimize>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='ReleaseNoReflection'">
+    <DefineConstants>$(DefineConstants);USELIGHTWEIGHTJSONPARSER</DefineConstants>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NativeDllMain" Version="1.0.0" />
+  </ItemGroup>
+
+</Project>

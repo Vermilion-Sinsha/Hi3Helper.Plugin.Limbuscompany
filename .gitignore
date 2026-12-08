@@ -1,0 +1,24 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+package/
+artifacts/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+
+# Test results
+[Tt]est[Rr]esults/
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+# Hi3Helper.Plugin.Core は build.bat / CI が必要時に取得するのでコミットしない
+Hi3Helper.Plugin.Core/
