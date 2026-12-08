@@ -1,5 +1,7 @@
 # Hi3Helper.Plugin.Limbuscompany
 
+<img width=80% alt="Plugin Preview" src="https://github.com/user-attachments/assets/801db1a6-c656-44a4-97fe-a31c5e2f4801" />
+
 [Collapse Launcher](https://collapselauncher.com/) で **Limbus Company** をサポートするための非公式プラグインです。
 
 ゲーム本体のダウンロード・アップデート・ファイル検証はSteam公式クライアントに任せ、当プラグインは「Steamのインストールを検出」「Collapse Launcherからの起動」「ニュースの表示」のみを行います。
