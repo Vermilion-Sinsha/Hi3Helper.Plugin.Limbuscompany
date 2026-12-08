@@ -46,7 +46,7 @@ $manifest = [ordered]@{
     ManifestDate          = $now.ToString("yyyy-MM-ddTHH:mm:sszzz")
     MainLibraryName       = $dllName
     MainPluginName        = "Limbus Company Plugin"
-    MainPluginAuthor      = "Vermilion-Shinsha"
+    MainPluginAuthor      = "Vermilion-Sinsha"
     MainPluginDescription = "A plugin for Limbus Company in Collapse Launcher"
     Assets                = $assets
 }

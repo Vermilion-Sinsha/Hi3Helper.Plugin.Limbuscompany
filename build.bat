@@ -8,13 +8,13 @@ rem    - Visual Studio Build Tools with "Desktop development with C++"
 rem      workload (required by NativeAOT)
 rem    - git (only for the first build, to fetch Hi3Helper.Plugin.Core)
 rem  Output:
-rem    package\LimbusCompany_1.2.0.0_API-0.1.6.0_<YYYYMMDD>.zip
+rem    package\LimbusCompany_1.2.1.0_API-0.1.6.0_<YYYYMMDD>.zip
 rem    -> contains manifest.json + LimbusCompany.dll, ready to import
 rem       from Collapse Launcher's Plugin Management menu.
 rem =====================================================================
 
 set _pluginName=Hi3Helper.Plugin.Limbus
-set _version=1.2.0.0
+set _version=1.2.1.0
 set _apiVersion=0.1.6.0
 
 set currentPath=%~dp0
