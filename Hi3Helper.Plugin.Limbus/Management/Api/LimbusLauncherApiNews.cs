@@ -299,8 +299,8 @@ internal partial class LimbusLauncherApiNews : LauncherApiNewsBase
 
         try
         {
-            string url = string.Format(CultureInfo.InvariantCulture, NewsRssUrlFormat, language);
-            using HttpResponseMessage message = await ApiResponseHttpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+            string requestUrl = string.Format(CultureInfo.InvariantCulture, NewsRssUrlFormat, language);
+            using HttpResponseMessage message = await ApiResponseHttpClient.GetAsync(requestUrl, HttpCompletionOption.ResponseHeadersRead, token);
             if (!message.IsSuccessStatusCode)
                 return map;
 
@@ -338,8 +338,8 @@ internal partial class LimbusLauncherApiNews : LauncherApiNewsBase
 
         try
         {
-            string url = string.Format(CultureInfo.InvariantCulture, EventsApiUrlFormat, language);
-            using HttpResponseMessage message = await ApiResponseHttpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+            string requestUrl = string.Format(CultureInfo.InvariantCulture, EventsApiUrlFormat, language);
+            using HttpResponseMessage message = await ApiResponseHttpClient.GetAsync(requestUrl, HttpCompletionOption.ResponseHeadersRead, token);
             if (!message.IsSuccessStatusCode)
                 return events;
 

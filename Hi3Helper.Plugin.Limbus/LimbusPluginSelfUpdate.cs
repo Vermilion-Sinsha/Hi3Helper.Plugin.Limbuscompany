@@ -24,10 +24,13 @@ namespace Hi3Helper.Plugin.Limbus;
 [GeneratedComClass]
 internal partial class LimbusPluginSelfUpdate : PluginSelfUpdateBase
 {
+    // TODO: GitHub リポジトリを作成したら、owner/repo を実際のものに合わせること。
     private const string ReleaseBaseUrl =
-        "https://github.com/Vermilion-Sinsha/Hi3Helper.Plugin.Limbuscompany/releases/latest/download/";
+        "https://github.com/Vermilion-Shinsha/collapse-plugin-limbus/releases/latest/download/";
 
-    protected override ReadOnlySpan<string> BaseCdnUrlSpan => [ReleaseBaseUrl];
+    private static readonly string[] ReleaseBaseUrls = [ReleaseBaseUrl];
+
+    protected override ReadOnlySpan<string> BaseCdnUrlSpan => ReleaseBaseUrls;
 
     protected override HttpClient UpdateHttpClient { get; } = CreateHttpClient();
 
