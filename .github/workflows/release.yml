@@ -16,14 +16,14 @@ jobs:
     steps:
       - name: ソースを取得
         uses: actions/checkout@v4
+        with:
+          # Hi3Helper.Plugin.Core はサブモジュールとして取得する
+          submodules: recursive
 
       - name: .NET 11 SDK を用意
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "11.0.x"
-
-      - name: Hi3Helper.Plugin.Core を取得
-        run: git clone --depth 1 https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core.git Hi3Helper.Plugin.Core
 
       - name: バージョンをタグ名から取り出す
         id: ver
@@ -44,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force package | Out-Null
-          ./tools/MakePackage.ps1 -PublishDir "Hi3Helper.Plugin.Limbus/publish/Release" -PackageDir "package" -Version "${{ steps.ver.outputs.version }}" -ApiVersion "0.1.6.0"
+          ./tools/MakePackage.ps1 -PublishDir "Hi3Helper.Plugin.Limbus/publish/Release" -PackageDir "package" -Version "${{ steps.ver.outputs.version }}" -ApiVersion "0.1.7.0"
 
       - name: Release を作成して ZIP を添付
         uses: softprops/action-gh-release@v2

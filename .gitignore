@@ -19,6 +19,3 @@ artifacts/
 # OS files
 Thumbs.db
 Desktop.ini
-
-# Hi3Helper.Plugin.Core は build.bat / CI が必要時に取得するのでコミットしない
-Hi3Helper.Plugin.Core/
