@@ -39,8 +39,12 @@ internal partial class LimbusLauncherApiNews : LauncherApiNewsBase
     private const string NewsRssUrlFormat =
         "https://store.steampowered.com/feeds/news/app/1973530/?l={0}";
 
+    // The pageable partner-events list includes every recent announcement,
+    // also still-scheduled ones the RSS feeds skip. (The "adjacent events"
+    // endpoint only returns the single nearest event, so when two scheduled
+    // announcements exist, the other one could not be resolved.)
     private const string EventsApiUrlFormat =
-        "https://store.steampowered.com/events/ajaxgetadjacentpartnerevents/?appid=1973530&l={0}";
+        "https://store.steampowered.com/events/ajaxgetpartnereventspageable/?appid=1973530&offset=0&count=10&l={0}";
 
     private const string ClanImageBaseUrl =
         "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/clans/";
@@ -202,6 +206,12 @@ internal partial class LimbusLauncherApiNews : LauncherApiNewsBase
                 {
                     item.Url = ev.ViewUrl;
                     item.ViewUrl = ev.ViewUrl;
+                    // The event name is already localized; use it as the title
+                    // right away. The view page's og:title may still refine it
+                    // during enrichment, and if that fetch fails the title
+                    // stays localized instead of falling back to English.
+                    if (!string.IsNullOrEmpty(ev.Name))
+                        item.Title = ev.Name;
                 }
             }
 
