@@ -24,12 +24,92 @@ public partial class LimbusCompany
     private const string SteamRunUri = "steam://rungameid/1973530"; // 1973530 = SteamLibrary.LimbusAppId
     private const string GameProcessName = "LimbusCompany";
 
+    // Launch grace state. Collapse's running-state watcher
+    // (CheckRunningGameInstance) loops only while IsGameRunning is true and
+    // never waits for the game process to appear: if it observes "not
+    // running" once at entry, it exits and playtime tracking / the stop
+    // button never engage for that session. The game process can take a
+    // while to appear after a launch request (Steam startup, update check,
+    // or the directly started exe handing over to a Steam-spawned instance),
+    // so between our own launch request and the process first being seen we
+    // report "running" for up to LaunchGracePeriod.
+    private static readonly object LaunchStateLock = new();
+    private static readonly TimeSpan LaunchGracePeriod = TimeSpan.FromMinutes(3);
+    private static DateTime? _launchRequestedAt;
+    private static bool _gameProcessSeen;
+    private static bool _killRequested;
+
+    private static void BeginLaunch()
+    {
+        lock (LaunchStateLock)
+        {
+            _launchRequestedAt = DateTime.UtcNow;
+            _gameProcessSeen = false;
+            _killRequested = false;
+        }
+    }
+
+    private static void EndLaunch()
+    {
+        lock (LaunchStateLock)
+        {
+            _launchRequestedAt = null;
+            _gameProcessSeen = false;
+            _killRequested = false;
+        }
+    }
+
+    private static void MarkGameProcessSeen()
+    {
+        lock (LaunchStateLock)
+        {
+            _gameProcessSeen = true;
+        }
+    }
+
+    private static bool IsInLaunchGracePeriod(out DateTime launchRequestedAt)
+    {
+        lock (LaunchStateLock)
+        {
+            launchRequestedAt = _launchRequestedAt ?? default;
+            // The seen flag is intentionally not part of this check: during
+            // a Steam handover the first process exits before the replacement
+            // appears, and reporting "not running" in that gap would end
+            // Collapse's watcher just the same. The trade-off is that a
+            // session quit within the grace period keeps showing as running
+            // until the period ends.
+            return _launchRequestedAt is { } at
+                   && DateTime.UtcNow - at < LaunchGracePeriod;
+        }
+    }
+
+    private static bool IsKillRequested()
+    {
+        lock (LaunchStateLock)
+        {
+            return _killRequested;
+        }
+    }
+
     /// <inheritdoc/>
     protected override (bool IsSupported, Task<bool> Task) LaunchGameFromGameManagerCoreAsync(GameManagerExtension.RunGameFromGameManagerContext context, string? startArgument, bool isRunBoosted, ProcessPriorityClass processPriority, CancellationToken token)
     {
         return (true, Impl());
 
         async Task<bool> Impl()
+        {
+            BeginLaunch();
+            try
+            {
+                return await ImplCore();
+            }
+            finally
+            {
+                EndLaunch();
+            }
+        }
+
+        async Task<bool> ImplCore()
         {
             string? gamePath = GetGamePathFromContext(context);
 
@@ -46,9 +126,23 @@ public partial class LimbusCompany
             // running, or an update pending / in progress in the appmanifest).
             if (TryStartGameExecutableDirectly(gamePath, startArgument, isRunBoosted, processPriority, out Process? directProcess))
             {
+                DateTime directStartedAt = DateTime.UtcNow;
                 using (directProcess)
                 {
+                    MarkGameProcessSeen();
                     await directProcess!.WaitForExitAsync(token);
+                }
+
+                // The directly started exe can hand over to a Steam-spawned
+                // instance: it exits within seconds and the real game process
+                // appears a little later. If the direct process was that
+                // short-lived, keep tracking the replacement so the launch
+                // state (and Collapse's watcher) spans the handover. A
+                // long-lived direct process was the real session, so its exit
+                // is the end and we do not wait for a replacement.
+                if (DateTime.UtcNow - directStartedAt < TimeSpan.FromMinutes(1))
+                {
+                    await WaitForReplacementProcessAsync(gamePath, token);
                 }
 
                 return true;
@@ -80,6 +174,12 @@ public partial class LimbusCompany
                     continue;
                 }
 
+                MarkGameProcessSeen();
+                if (IsKillRequested())
+                {
+                    gameProcess.Kill();
+                }
+
                 await gameProcess.WaitForExitAsync(token);
                 return true;
             }
@@ -100,9 +200,19 @@ public partial class LimbusCompany
         using Process? process = FindGameProcess(GetGamePathFromContext(context));
         if (process == null)
         {
+            // No process yet: still report running during the launch grace
+            // period so Collapse's watcher stays engaged until the game
+            // process appears (see LaunchStateLock comment).
+            if (IsInLaunchGracePeriod(out DateTime launchRequestedAt))
+            {
+                isGameRunning = true;
+                gameStartTime = launchRequestedAt.ToLocalTime();
+            }
+
             return true;
         }
 
+        MarkGameProcessSeen();
         isGameRunning = true;
         try
         {
@@ -123,14 +233,54 @@ public partial class LimbusCompany
 
         async Task<bool> Impl()
         {
-            using Process? process = FindGameProcess(GetGamePathFromContext(context));
-            if (process == null)
-            {
-                return true;
-            }
+            string? gamePath = GetGamePathFromContext(context);
 
-            await process.WaitForExitAsync(token);
-            return true;
+            // Wait for the process to appear first (during the launch grace
+            // period), then for it to exit. Returning immediately when no
+            // process exists yet would end Collapse's playtime session
+            // before the game even started. After an exit, a Steam handover
+            // can spawn a replacement process, so while our launch is still
+            // active we keep waiting for one instead of returning.
+            while (true)
+            {
+                DateTime deadline = DateTime.UtcNow + LaunchGracePeriod;
+                Process? process = null;
+                while (DateTime.UtcNow < deadline)
+                {
+                    process = FindGameProcess(gamePath);
+                    if (process != null)
+                    {
+                        break;
+                    }
+
+                    if (!IsInLaunchGracePeriod(out _))
+                    {
+                        return true;
+                    }
+
+                    await Task.Delay(TimeSpan.FromSeconds(1), token);
+                }
+
+                if (process == null)
+                {
+                    return true;
+                }
+
+                using (process)
+                {
+                    MarkGameProcessSeen();
+                    await process.WaitForExitAsync(token);
+                }
+
+                // Give a possible replacement process a moment to appear and
+                // the launch loop a moment to re-enter the grace state.
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                using Process? replacement = FindGameProcess(gamePath);
+                if (!IsInLaunchGracePeriod(out _) && replacement == null)
+                {
+                    return true;
+                }
+            }
         }
     }
 
@@ -143,9 +293,23 @@ public partial class LimbusCompany
         using Process? process = FindGameProcess(GetGamePathFromContext(context));
         if (process == null)
         {
+            // Still launching: remember the request so the launch loop kills
+            // the process as soon as it appears.
+            if (IsInLaunchGracePeriod(out DateTime launchRequestedAt))
+            {
+                lock (LaunchStateLock)
+                {
+                    _killRequested = true;
+                }
+
+                wasGameRunning = true;
+                gameStartTime = launchRequestedAt.ToLocalTime();
+            }
+
             return true;
         }
 
+        MarkGameProcessSeen();
         wasGameRunning = true;
         try
         {
@@ -158,6 +322,42 @@ public partial class LimbusCompany
 
         process.Kill();
         return true;
+    }
+
+    /// <summary>
+    /// After a short-lived directly started process exits, waits up to the
+    /// remainder of the launch grace period for a replacement game process
+    /// (Steam handover) and then until that process exits.
+    /// </summary>
+    private async Task WaitForReplacementProcessAsync(string? gamePath, CancellationToken token)
+    {
+        DateTime deadline;
+        lock (LaunchStateLock)
+        {
+            // Re-enter the grace state until the replacement is seen.
+            _gameProcessSeen = false;
+            deadline = (_launchRequestedAt ?? DateTime.UtcNow) + LaunchGracePeriod;
+        }
+
+        while (DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), token);
+
+            using Process? process = FindGameProcess(gamePath);
+            if (process == null)
+            {
+                continue;
+            }
+
+            MarkGameProcessSeen();
+            if (IsKillRequested())
+            {
+                process.Kill();
+            }
+
+            await process.WaitForExitAsync(token);
+            return;
+        }
     }
 
     /// <summary>

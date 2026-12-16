@@ -6,6 +6,16 @@ on:
   push:
     tags:
       - "v*"
+  # 手動実行では Release を作らず、テスト用 Artifact だけを出す。
+  # バージョンは正式版より大きく次期正式版より小さい番号にする
+  # （例: 正式 1.2.2.0 / テスト 1.2.2.1 / 次期正式 1.2.3.0）と、
+  # 正式リリース時にセルフアップデートで上書きされる。
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "テストビルドのバージョン"
+        required: true
+        default: "1.2.2.1"
 
 permissions:
   contents: write
@@ -25,11 +35,15 @@ jobs:
         with:
           dotnet-version: "11.0.x"
 
-      - name: バージョンをタグ名から取り出す
+      - name: バージョンを決める
         id: ver
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $version = "${{ inputs.version }}"
+          } else {
+            $version = "${{ github.ref_name }}".TrimStart("v")
+          }
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Restore
@@ -47,6 +61,7 @@ jobs:
           ./tools/MakePackage.ps1 -PublishDir "Hi3Helper.Plugin.Limbus/publish/Release" -PackageDir "package" -Version "${{ steps.ver.outputs.version }}" -ApiVersion "0.1.7.0"
 
       - name: Release を作成して ZIP を添付
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           # ZIP は手動インストール用。ステージング側のファイル一式
@@ -56,3 +71,10 @@ jobs:
             package/*.zip
             package/LimbusCompany/*
           generate_release_notes: true
+
+      - name: テスト用 Artifact をアップロード
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LimbusCompany-plugin-${{ steps.ver.outputs.version }}
+          path: package/*.zip
