@@ -76,5 +76,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
+          # Artifact 自体が ZIP になるため、中身は manifest.json と DLL を
+          # ルートに置いたインストール可能な形にする（ZIP の二重包み回避）
           name: LimbusCompany-plugin-${{ steps.ver.outputs.version }}
-          path: package/*.zip
+          path: package/LimbusCompany/*

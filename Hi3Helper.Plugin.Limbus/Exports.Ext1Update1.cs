@@ -36,7 +36,6 @@ public partial class LimbusCompany
     private static readonly object LaunchStateLock = new();
     private static readonly TimeSpan LaunchGracePeriod = TimeSpan.FromMinutes(3);
     private static DateTime? _launchRequestedAt;
-    private static bool _gameProcessSeen;
     private static bool _killRequested;
 
     private static void BeginLaunch()
@@ -44,7 +43,6 @@ public partial class LimbusCompany
         lock (LaunchStateLock)
         {
             _launchRequestedAt = DateTime.UtcNow;
-            _gameProcessSeen = false;
             _killRequested = false;
         }
     }
@@ -54,30 +52,22 @@ public partial class LimbusCompany
         lock (LaunchStateLock)
         {
             _launchRequestedAt = null;
-            _gameProcessSeen = false;
             _killRequested = false;
         }
     }
 
-    private static void MarkGameProcessSeen()
-    {
-        lock (LaunchStateLock)
-        {
-            _gameProcessSeen = true;
-        }
-    }
 
     private static bool IsInLaunchGracePeriod(out DateTime launchRequestedAt)
     {
         lock (LaunchStateLock)
         {
             launchRequestedAt = _launchRequestedAt ?? default;
-            // The seen flag is intentionally not part of this check: during
-            // a Steam handover the first process exits before the replacement
-            // appears, and reporting "not running" in that gap would end
-            // Collapse's watcher just the same. The trade-off is that a
-            // session quit within the grace period keeps showing as running
-            // until the period ends.
+            // This check is purely time-based: during a Steam handover the
+            // first process exits before the replacement appears, and
+            // reporting "not running" in that gap would end Collapse's
+            // watcher just the same. The trade-off is that a session quit
+            // within the grace period keeps showing as running until the
+            // period ends.
             return _launchRequestedAt is { } at
                    && DateTime.UtcNow - at < LaunchGracePeriod;
         }
@@ -129,7 +119,6 @@ public partial class LimbusCompany
                 DateTime directStartedAt = DateTime.UtcNow;
                 using (directProcess)
                 {
-                    MarkGameProcessSeen();
                     await directProcess!.WaitForExitAsync(token);
                 }
 
@@ -174,7 +163,6 @@ public partial class LimbusCompany
                     continue;
                 }
 
-                MarkGameProcessSeen();
                 if (IsKillRequested())
                 {
                     gameProcess.Kill();
@@ -212,7 +200,6 @@ public partial class LimbusCompany
             return true;
         }
 
-        MarkGameProcessSeen();
         isGameRunning = true;
         try
         {
@@ -268,7 +255,6 @@ public partial class LimbusCompany
 
                 using (process)
                 {
-                    MarkGameProcessSeen();
                     await process.WaitForExitAsync(token);
                 }
 
@@ -309,7 +295,6 @@ public partial class LimbusCompany
             return true;
         }
 
-        MarkGameProcessSeen();
         wasGameRunning = true;
         try
         {
@@ -334,8 +319,6 @@ public partial class LimbusCompany
         DateTime deadline;
         lock (LaunchStateLock)
         {
-            // Re-enter the grace state until the replacement is seen.
-            _gameProcessSeen = false;
             deadline = (_launchRequestedAt ?? DateTime.UtcNow) + LaunchGracePeriod;
         }
 
@@ -349,7 +332,6 @@ public partial class LimbusCompany
                 continue;
             }
 
-            MarkGameProcessSeen();
             if (IsKillRequested())
             {
                 process.Kill();
