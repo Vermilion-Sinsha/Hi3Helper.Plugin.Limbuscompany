@@ -104,7 +104,13 @@ internal partial class LimbusLauncherApiNews : LauncherApiNewsBase
                 {
                     NewsItem item = _newsItems[i];
                     ref LauncherNewsEntry entry = ref entries[i];
-                    entry.Write(item.Title, item.Description, item.Url, item.PostDate, item.Type);
+                    // Collapse shows Description as the news row's tooltip, and titles are ellipsized
+                    // in the list, so lead the tooltip with the full title (description alone was
+                    // often empty, leaving an empty tooltip).
+                    string tooltip = string.IsNullOrWhiteSpace(item.Description) || item.Description == item.Title
+                        ? item.Title
+                        : item.Title + "\n" + item.Description;
+                    entry.Write(item.Title, tooltip, item.Url, item.PostDate, item.Type);
                 }
             }
             finally
